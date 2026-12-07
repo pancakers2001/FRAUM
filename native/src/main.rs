@@ -441,7 +441,7 @@ fn load_presets() -> Vec<Preset> {
     vec![
         preset_from_json(
             "Nintendo Classics",
-            "Every Nintendo Classics game in each region, using that region's version where MiNERVA has one. Wikipedia lists North America and Europe together, so those two lists hold the same games. Each list is about 9 GB, and about 8 GB of that is the 12 GameCube games (around 700 MB each).",
+            "Every Nintendo Classics game in each region, using that region's version where MiNERVA has one. Wikipedia lists North America and Europe together, so those two lists hold the same games. Each list is about 10 GB, and about 9 GB of that is the 13 GameCube games (around 700 MB each).",
             include_str!("../presets/nintendo_classics.json"),
         ),
         preset_from_json(
@@ -2886,20 +2886,20 @@ mod tests {
         assert_eq!(
             top,
             [
-                ("All Games (NA)", 362),
-                ("All Games (EU)", 362),
-                ("All Games (JP)", 352),
+                ("All Games (NA)", 366),
+                ("All Games (EU)", 366),
+                ("All Games (JP)", 356),
             ]
         );
         // North America and Europe are one column on Wikipedia, so they hold the same games.
         let expected: &[(&str, [usize; 3])] = &[
             ("NES", [87, 87, 86]),
             ("SNES", [78, 78, 73]),
-            ("Game Boy / Color", [46, 46, 44]),
+            ("Game Boy / Color", [49, 49, 47]),
             ("Nintendo 64", [43, 43, 36]),
             ("Sega Genesis", [50, 50, 50]),
             ("Game Boy Advance", [32, 32, 36]),
-            ("GameCube", [12, 12, 12]),
+            ("GameCube", [13, 13, 13]),
             ("Virtual Boy", [14, 14, 15]),
         ];
         let mut names = Vec::new();
@@ -3149,7 +3149,7 @@ mod tests {
                 item.name
             );
         }
-        assert_eq!(distinct.len(), 727);
+        assert_eq!(distinct.len(), 736);
     }
 
     #[test]
