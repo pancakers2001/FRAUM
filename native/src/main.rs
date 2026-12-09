@@ -135,6 +135,10 @@ struct PresetEntry {
     // The regional lists (NA, EU, JP) this file belongs to.
     #[serde(default)]
     regions: Vec<String>,
+    // Set for files in an extra list, such as "Unused Games", which then
+    // gets its own regional lists and stays out of the All Games lists.
+    #[serde(default)]
+    list: Option<String>,
 }
 
 const REGIONS: [&str; 3] = ["NA", "EU", "JP"];
@@ -161,6 +165,8 @@ fn preset_from_json(name: &'static str, note: &'static str, json: &str) -> Prese
         serde_json::from_str(json).expect("bundled preset data is valid");
     let mut systems: Vec<String> = Vec::new();
     let mut members: Vec<(QueueItem, String, Vec<String>)> = Vec::new();
+    // Extra lists in the order they first appear, each with its files and regions.
+    let mut extra: Vec<(String, Vec<(QueueItem, Vec<String>)>)> = Vec::new();
     for entry in entries {
         if !systems.contains(&entry.system) {
             systems.push(entry.system.clone());
@@ -177,6 +183,13 @@ fn preset_from_json(name: &'static str, note: &'static str, json: &str) -> Prese
             name: entry.name,
             full_path: entry.full_path,
         };
+        if let Some(list) = entry.list {
+            match extra.iter_mut().find(|(name, _)| *name == list) {
+                Some((_, items)) => items.push((item, entry.regions)),
+                None => extra.push((list, vec![(item, entry.regions)])),
+            }
+            continue;
+        }
         members.push((item, entry.system, entry.regions));
     }
     let in_region = |regions: &[String], code: &str| regions.iter().any(|region| region == code);
@@ -190,6 +203,16 @@ fn preset_from_json(name: &'static str, note: &'static str, json: &str) -> Prese
                 .collect();
             named_group(format!("All Games ({code})"), code, items)
         })
+        .chain(extra.iter().flat_map(|(list, items)| {
+            REGIONS.iter().filter_map(move |&code| {
+                let items = items
+                    .iter()
+                    .filter(|(_, regions)| in_region(regions, code))
+                    .map(|(item, _)| item.clone())
+                    .collect();
+                named_group(format!("{list} ({code})"), code, items)
+            })
+        }))
         .collect();
     // With one system the per-system lists would repeat the whole-preset lists.
     let groups = {
@@ -451,7 +474,7 @@ fn load_presets() -> Vec<Preset> {
         ),
         preset_from_json(
             "PlayStation Classic",
-            "The games built into the PlayStation Classic, using the Redump disc image for each region. Wikipedia lists North America and Europe together, so those two lists hold the same games. Each list is about 9–10 GB, and the multi-disc games (Final Fantasy VII, Metal Gear Solid, Parasite Eve) include every disc. Revelations: Persona has no European release, so the European list uses the US disc, as the console did.",
+            "The games built into the PlayStation Classic, using the Redump disc image for each region. Wikipedia lists North America and Europe together, so those two lists hold the same games. Each list is about 9–10 GB, and the multi-disc games (Final Fantasy VII, Metal Gear Solid, Parasite Eve) include every disc. Revelations: Persona has no European release, so the European list uses the US disc, as the console did. The Unused Games lists hold the games named in the console's software but left out of its lineup, for the regions each was set up for (about 8–10 GB per list).",
             include_str!("../presets/playstation_classic.json"),
         ),
         preset_from_json(
@@ -3187,6 +3210,33 @@ mod tests {
         assert!(jp.contains(&"Toushinden (Japan).zip"));
         assert!(!na.contains(&"Devil Dice (USA).zip") && !eu.iter().any(|n| n.contains("Devil")));
         assert!(na.contains(&"Persona (USA).zip") && eu.contains(&"Persona (USA).zip"));
+        // The unused games get their own lists and stay out of All Games.
+        let (unused_na, unused_eu, unused_jp) = (
+            names("Unused Games (NA)"),
+            names("Unused Games (EU)"),
+            names("Unused Games (JP)"),
+        );
+        assert_eq!(
+            (unused_na.len(), unused_eu.len(), unused_jp.len()),
+            (27, 23, 22)
+        );
+        assert!(unused_na.contains(&"Crash Bandicoot (USA).zip"));
+        assert!(unused_na.contains(&"Parasite Eve (USA) (Disc 2).zip"));
+        assert!(unused_eu.contains(&"Kula World (Europe).zip"));
+        assert!(unused_jp.contains(&"Wild Arms - 2nd Ignition (Japan) (Disc 2).zip"));
+        assert!(!na.contains(&"Crash Bandicoot (USA).zip"));
+        let order: Vec<&str> = preset.top.iter().map(|g| g.name.as_str()).collect();
+        assert_eq!(
+            order,
+            [
+                "All Games (NA)",
+                "All Games (EU)",
+                "All Games (JP)",
+                "Unused Games (NA)",
+                "Unused Games (EU)",
+                "Unused Games (JP)",
+            ]
+        );
         for item in preset.top.iter().flat_map(|g| &g.items) {
             let file = item.file.as_ref().unwrap();
             assert_eq!(system_folder(&file.torrents), Some("psx"), "{}", item.name);
